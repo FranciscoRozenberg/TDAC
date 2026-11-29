@@ -60,7 +60,7 @@ Matrix<4, 2> mat_L = {
 
 Matrix<4, 1> X_hat = {0, 0, 0, 0};
 
-Matrix<1, 4> mat_K = { -5.0181 ,  -0.9617 ,   0.1065 ,  0.0115};
+Matrix<1, 4> mat_K = { -5.5 ,  -1.95,   0.2 ,  0.01};
 
 Matrix<1,1> F = {5.0181};
 
@@ -179,7 +179,7 @@ void loop() {
   Matrix<1,1> u_k = ref * F+ (mat_K * X_hat)(0,0);
 
   // Saturación 
-  float angulo_servo = constrain(93.0 - u_k(0,0), 50.0, 160.0);
+  float angulo_servo = constrain(91.0 - u_k(0,0), 50.0, 160.0);
   servo.write(angulo_servo);
 
   Matrix<2, 1> theta_calc = mat_C * X_hat;
