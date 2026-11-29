@@ -172,7 +172,7 @@ void loop() {
   Matrix<1,1> u_k =mat_K * X_hat;
 
   // SATURACION
-  float angulo_servo = constrain(90.0 - u_k(0,0), 50.0, 160.0);
+  float angulo_servo = constrain(91.0 - u_k(0,0), 50.0, 160.0);
   servo.write(angulo_servo);
 
   // OBSERVADOR
