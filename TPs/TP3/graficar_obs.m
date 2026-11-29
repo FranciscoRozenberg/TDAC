@@ -1,7 +1,7 @@
 %% Script de graficación - Parte 2: Observador de Luenberger
 %clear; clc; close all;
 clc;
-obs = load("mediciones_obs.mat");
+obs = load("mediciones_realimentacion2.mat");
 
 t         = double(obs.out.tout(:));
 p_med     = double(obs.out.d1(:));

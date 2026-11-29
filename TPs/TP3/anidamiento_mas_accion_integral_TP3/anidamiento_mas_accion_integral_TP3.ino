@@ -30,6 +30,7 @@ const unsigned long T_MUESTREO = 20000;  // 20ms = 50 Hz
 float sesgo_x = 0;
 const float Ts = 1.0/50.0;
 
+
 // MATRICES DE ESTADOS
 
 Matrix<4, 4> mat_A = {
@@ -46,7 +47,6 @@ Matrix<4, 1> mat_B = {
     1.1256,
 };
 
-
 Matrix<2, 4> mat_C = {
   1, 0, 0, 0,
   0, 0, 1, 0
@@ -59,10 +59,14 @@ Matrix<4, 2> mat_L = {
  -1.958522680588874 , -0.974601939353084,
 };
 
-Matrix<4, 1> X_hat = {0, 0, 0, 0};
 
-Matrix<1, 4> mat_K = { -3.5,   -0.2099,    0.8,   -0.0105 };
-Matrix<1, 1> H     = { 3 };
+Matrix<4, 1> X_hat = {0, 0, 0, 0};
+Matrix<1, 4> mat_K = {  -11.227965 , -1.974714 , -2.206003 , -0.148469};
+Matrix<1, 1> H     = { 17.604615 };
+
+// Llega pero vibra: 
+// Matrix<1, 4> mat_K = {  -11.227965 , -1.974714 , -2.206003 , -0.148469};
+// Matrix<1, 1> H     = { 17.604615 };
 
 // SETUP
 void setup() {
@@ -141,13 +145,13 @@ if(contador == 400){
     contador = 0;
 
     if(ref == 0){
-      ref = 0;
+      ref = 5;
     }
-    else if(ref == 0){
+    else if(ref == 5){
       ref = 0;
     }
     else{
-      ref = 50;
+      ref = 5;
     }
   }
 
@@ -184,15 +188,15 @@ if(contador == 400){
   // LEY DE CONTROL
   Matrix<1,1> u_k = (mat_K * X_hat)(0,0) + H * q_k;
   // SATURACION
-  float angulo_servo = constrain(93.0 - u_k(0,0), 50.0, 160.0);
+  float angulo_servo = constrain(91.0 - u_k(0,0), 50.0, 160.0);
   servo.write(angulo_servo);
   //MATLAB
   float p_hat = X_hat(0, 0);
   float dp_hat = X_hat(1, 0);
   float theta_hat = X_hat(2, 0);
   float w_hat = X_hat(3, 0);
-  //matlab_send(p, p_hat, dp_hat, theta, theta_hat, w, w_hat, ref);
-  matlab_send(p, p_hat, dp_hat, theta, theta_hat, w, w_hat, u_k(0,0));
+  matlab_send(p, p_hat, dp_hat, theta, theta_hat, w, w_hat, ref);
+  //matlab_send(p, p_hat, dp_hat, theta, theta_hat, w, w_hat, u_k(0,0));
   // ACTUALIZACION DEL OBSERVADOR
   X_hat = mat_A * X_hat + mat_B * u_k(0,0) + mat_L * (Y - Y_hat);
   // CONTROL DE PERIODO DE MUESTREO

@@ -206,6 +206,9 @@ eig(Acl)
 disp('Valores de K:');
 pretty(vpa(sym(K),5));
 
+%%CALCULO DE F
+K_ref= [-5.0181   -0.9617    0.1065   0.0115];
+F=(Cd(1,:)*(eye(4)-Ad-(Bd*K_ref))^-1*Bd)^-1;
 %% ========================================================================
 %% AGREGADO AL FINAL DE TP3_1.m: CONTROL POR REALIMENTACIÓN DE ESTADOS + ACCIÓN INTEGRAL
 %% ========================================================================
@@ -224,8 +227,8 @@ disp(rank(ctrb(A_aug, B_aug)));
 
 % 2. Polos deseados en continuo para cumplir ts < 2.5 s y Mp < 15%
 % Par dominante: zeta = 0.65 (Mp ~ 6.8%), wn = 3.2 rad/s (ts ~ 1.92 s)
-zeta = 0.65;
-wn   = 3.2;
+zeta = 0.4;
+wn   = 3;
 sigma = zeta * wn;
 wd    = wn * sqrt(1 - zeta^2);
 
