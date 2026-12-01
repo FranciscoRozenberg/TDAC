@@ -209,9 +209,8 @@ pretty(vpa(sym(K),5));
 %%CALCULO DE F
 K_ref= [-5.0181   -0.9617    0.1065   0.0115];
 F=(Cd(1,:)*(eye(4)-Ad-(Bd*K_ref))^-1*Bd)^-1;
-%% ========================================================================
-%% AGREGADO AL FINAL DE TP3_1.m: CONTROL POR REALIMENTACIÓN DE ESTADOS + ACCIÓN INTEGRAL
-%% ========================================================================
+
+%% CONTROL POR REALIMENTACIÓN DE ESTADOS + ACCIÓN INTEGRAL
 
 % 1. Sistema discreto aumentado (4 estados de la planta + 1 estado integrador q_k)
 % Usa C_p = [1 0 0 0], Ad_exacto, Bd_exacto y Ts ya definidos arriba en TP3_1.m
@@ -310,3 +309,142 @@ stairs(t, u_sim, 'm', 'LineWidth', 1.5);
 grid on;
 xlabel('Tiempo [s]');
 ylabel('Accion de control u [deg]');
+
+%% ANÁLISIS DE RESPUESTAS AL IMPULSO (SEGUIMIENTO SIMPLE CON MATRIZ F)
+
+% 1. Carga de datos desde mediciones_impulsos.mat (solo estimaciones del observador)
+med = load("mediciones_impulsos.mat");
+
+t_imp      = double(med.out.tout(:));
+p_est_imp  = double(med.out.d2(:)); % Posición estimada p_hat [cm]
+dp_est_imp = double(med.out.d3(:)); % Velocidad lineal estimada dp_hat [cm/s]
+th_est_imp = double(med.out.d5(:)); % Ángulo estimado theta_hat [deg]
+w_est_imp  = double(med.out.d7(:)); % Velocidad angular estimada dtheta_hat [deg/s]
+
+Ts = 0.02;
+
+% 2. Ventanas aproximadas de los 5 impulsos resaltados en el gráfico
+ventanas_imp = [
+    12.5, 15.8;
+    22.0, 25.0;
+    55.0, 58.0;
+    63.5, 66.2;
+    89.0, 92.2
+];
+
+% Parámetros de recorte relativo al inicio del impulso (t_rel = 0)
+t_pre  = 0.4; % [s] Tiempo previo al arranque
+t_post = 2.6; % [s] Tiempo posterior al arranque (total 3.0 s por pulso)
+
+n_pre  = round(t_pre / Ts);
+n_post = round(t_post / Ts);
+t_rel  = (-n_pre : n_post)' * Ts;
+N_win  = length(t_rel);
+N_imp  = size(ventanas_imp, 1);
+
+% Matrices para almacenar los 5 pulsos de cada estado: [muestras x 5]
+p_mat  = NaN(N_win, N_imp);
+dp_mat = NaN(N_win, N_imp);
+th_mat = NaN(N_win, N_imp);
+w_mat  = NaN(N_win, N_imp);
+
+umbral_inicio = 0.4; % [cm] Umbral de despegue de p_hat para alinear t = 0
+
+for k = 1:N_imp
+    idx_ini = find(t_imp >= ventanas_imp(k, 1), 1);
+    idx_fin = find(t_imp >= ventanas_imp(k, 2), 1);
+    
+    % Buscar el primer instante dentro de la ventana donde p_hat supera el umbral
+    offset = find(p_est_imp(idx_ini:idx_fin) > umbral_inicio, 1);
+    idx0   = idx_ini + offset - 1;
+    
+    if ~isempty(idx0) && (idx0 - n_pre >= 1) && (idx0 + n_post <= length(t_imp))
+        rango = (idx0 - n_pre) : (idx0 + n_post);
+        % Se resta el offset basal previo al golpe para centrar en cero
+        p_mat(:, k)  = p_est_imp(rango)  - mean(p_est_imp(idx0 - n_pre : idx0 - 2));
+        dp_mat(:, k) = dp_est_imp(rango) - mean(dp_est_imp(idx0 - n_pre : idx0 - 2));
+        th_mat(:, k) = th_est_imp(rango) - mean(th_est_imp(idx0 - n_pre : idx0 - 2));
+        w_mat(:, k)  = w_est_imp(rango)  - mean(w_est_imp(idx0 - n_pre : idx0 - 2));
+    end
+end
+
+% Promedios experimentales del observador
+p_prom  = mean(p_mat,  2, 'omitnan');
+dp_prom = mean(dp_mat, 2, 'omitnan');
+th_prom = mean(th_mat, 2, 'omitnan');
+w_prom  = mean(w_mat,  2, 'omitnan');
+
+%% 3. Simulación del sistema a lazo cerrado sin integrador (Clase 9, diap. 10-11)
+% Usa K_ref = [-5.0181, -0.9617, 0.1065, 0.0115] y F ya calculados en TP3_1.m
+% Con r_k = 0: x_{k+1} = (Ad + Bd * K_ref) * x_k + B_pert * w_k
+Acl_ref = Ad + Bd * K_ref;
+
+% Golpe mecánico directo al carrito: inyecta velocidad inicial en dp (estado 2)
+B_pert  = [0; 1; 0; 0];
+C_all   = eye(4);
+D_all   = zeros(4, 1);
+
+sys_pert_ref = ss(Acl_ref, Bd *F, C_all, D_all, Ts);
+
+t_sim_pos = (0 : n_post)' * Ts;
+[y_sim_pos, ~] = impulse(sys_pert_ref, t_sim_pos);
+
+% Escalar la amplitud del impulso simulado para igualar el pico promedio de p_hat
+escala    = max(p_prom) / max(y_sim_pos(:, 1));
+y_sim_pos = y_sim_pos * escala;
+
+% Completar con ceros para t_rel < 0 así coincide el eje temporal [-t_pre, t_post]
+y_sim = [zeros(n_pre, 4); y_sim_pos];
+
+%% 4. Gráficos: Superposición + Promedio + Simulación para las 4 magnitudes
+datos_exp  = {p_mat, dp_mat, th_mat, w_mat};
+datos_prom = {p_prom, dp_prom, th_prom, w_prom};
+titulos    = {
+    'Posici\''on estimada ($\hat{p}$)', ...
+    'Velocidad lineal estimada ($\hat{\dot{p}}$)', ...
+    '\''Angulo estimado ($\hat{\theta}$)', ...
+    'Velocidad angular estimada ($\hat{\dot{\theta}}$)'
+};
+unidades   = {
+    'Posición p [cm]', ...
+    'Velocidad lineal [cm/s]', ...
+    'Ángulo \theta [\circ]', ...
+    'Velocidad angular [\circ/s]'
+};
+
+
+for i = 1:4
+    figure;hold on;
+    
+    % 5 realizaciones individuales (tenues)
+    mat_actual = datos_exp{i};
+    for k = 1:N_imp
+        if k == 1
+            plot(t_rel, mat_actual(:, k), 'Color', [0 0.4470 0.7410 0.30], ...
+                'LineWidth', 1.0, 'DisplayName', 'Ensayos individuales');
+        else
+            plot(t_rel, mat_actual(:, k), 'Color', [0 0.4470 0.7410 0.30], ...
+                'LineWidth', 1.0, 'HandleVisibility', 'off');
+        end
+    end
+    
+    % Promedio experimental del observador
+    plot(t_rel, datos_prom{i}, 'Color', [0.8500 0.3250 0.0980], ...
+        'LineWidth', 2.4, 'DisplayName', 'Promedio observador');
+    
+    % Respuesta simulada a lazo cerrado con K_ref
+    stairs(t_rel, y_sim(:, i), 'k--', 'LineWidth', 1.8, ...
+        'DisplayName', 'Simulación modelo');
+    
+    xline(0, ':k', 'LineWidth', 1.1, 'HandleVisibility', 'off');
+    grid on;
+    xlabel('Tiempo relativo al impulso [s]');
+    ylabel(unidades{i});
+    title(titulos{i}, 'Interpreter', 'latex');
+    xlim([-t_pre, t_post]);
+    
+    if i == 1
+        legend('Interpreter', 'latex', 'Location', 'northeast');
+    end
+    set(gcf, "Theme", "light");
+end
