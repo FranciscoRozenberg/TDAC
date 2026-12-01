@@ -61,8 +61,8 @@ Matrix<4, 2> mat_L = {
 
 
 Matrix<4, 1> X_hat = {0, 0, 0, 0};
-Matrix<1, 4> mat_K = {  -15 , -1.9 , -2 , -0.5};
-Matrix<1, 1> H     = { 15 };
+Matrix<1, 4> mat_K = {- 0.6747 ,   -0.1584  , 1.7560 ,  0.0649};
+Matrix<1, 1> H     = {  0.4008};
 
 // Llega pero vibra: 
 // Matrix<1, 4> mat_K = {  -11.227965 , -1.974714 , -2.206003 , -0.148469};
@@ -145,13 +145,13 @@ if(contador == 400){
     contador = 0;
 
     if(ref == 0){
-      ref = 6;
+      ref = 0;
     }
-    else if(ref == 6){
+    else if(ref == 7){
       ref = 0;
     }
     else{
-      ref = 5;
+      ref = 7;
     }
   }
 
@@ -188,7 +188,7 @@ if(contador == 400){
   // LEY DE CONTROL
   Matrix<1,1> u_k = (mat_K * X_hat)(0,0) + H * q_k;
   // SATURACION
-  float angulo_servo = constrain(91.0 - u_k(0,0), 50.0, 160.0);
+  float angulo_servo = constrain(92.0 - u_k(0,0), 50.0, 160.0);
   servo.write(angulo_servo);
   //MATLAB
   float p_hat = X_hat(0, 0);

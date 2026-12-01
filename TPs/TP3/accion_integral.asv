@@ -1,0 +1,76 @@
+clc;clear;
+%% FUNCIONES DE TRANSFERENCIA
+s = tf('s');
+G_sb = 56.28/(s^2 + 16.61*s + 158.9);
+G_bc = 13.3/(s^2 + 3.5450*s);
+G_total = G_sb*G_bc;
+
+%% SUBSISTEMA SERVO-BARRA
+
+A_sb = [0       1;
+       -158.9  -16.61];
+
+B_sb = [0;
+        56.28];
+
+C_sb = [1  0];
+
+D_sb = 0;
+
+
+%% SUBSISTEMA BARRA-CARRITO
+
+A_bc = [0  1;
+        0 -3.5450];
+
+B_bc = [0;
+        13.3];
+
+C_bc = [1  0];
+
+D_bc = 0;
+
+
+%% MODELO COMPLETO [p, dp, theta, dtheta] (INTERCONEXION EN SERIE)
+
+Ad = [A_bc          B_bc*C_sb;
+     zeros(2,2)    A_sb];
+
+Bd = [zeros(2,1);
+     B_sb];
+
+Cd = [1  0  0  0;
+     0  0  1  0];
+
+Dd = [0;
+     0];
+%% CONTROL CON ACCION INTEGRAL EN POSICION
+
+Cp = [1 0 0 0];
+
+A_aug = [A          zeros(4,1);
+        -Cp         0];
+
+B_aug = [B;
+         0];
+
+% Verificar controlabilidad
+rank(ctrb(A_aug,B_aug))
+
+% Polos deseados
+polos = [-8 -2.5 -10 -4 -5];
+
+% Calcular ganancias
+G = place(A_aug,B_aug,polos);
+
+% Separar ganancias
+K = G(1:4);
+H = G(5);
+
+% Matriz de lazo cerrado
+Acl = A_aug+B_aug*G;
+
+% Verificar autovalores
+eig(Acl)
+K
+H
