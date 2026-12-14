@@ -1,0 +1,1171 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage{times}
+\usepackage{amsmath}
+\usepackage{tabularx}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{siunitx}
+\usepackage{enumitem}
+\usepackage{ragged2e}
+\usepackage{fancyhdr}
+\usepackage{float}
+\usepackage{array}
+\usepackage{anysize}
+\usepackage[hidelinks]{hyperref}
+\usepackage{circuitikz}
+\usepackage{tikz}
+\usepackage{listings}
+\usepackage{bm}
+\usepackage[inkscapelatex=false]{svg}
+
+\renewcommand{\lstlistingname}{Listado}
+\makeatletter
+\def\lst@backgroundcolor{}
+\makeatother
+
+\lstset{
+    language=c++,
+    %backgroundcolor=\color{white},
+    %backgroundcolor={},         
+    frame=single,             
+    rulecolor=\color{black},
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    commentstyle=\color{gray},
+    stringstyle=\color{green},
+    breaklines=true,
+    numbers=left,
+    captionpos=b,
+   % backgroundcolor=\color{white},
+}
+\usetikzlibrary{fit,backgrounds}
+\graphicspath{{imagenes/}}
+\setlength{\parindent}{12pt}
+\setlength{\parskip}{1em}
+\setlength{\headheight}{33pt}
+\renewcommand{\arraystretch}{1.5}
+\marginsize{2cm}{2cm}{2cm}{1.5cm}
+\raggedbottom
+
+\newcommand{\codigoMateria}{TA135}
+\newcommand{\nombreMateria}{Taller de Automatización y Control}
+\newcommand{\facultad}{Facultad de Ingeniería}
+\newcommand{\universidad}{Universidad de Buenos Aires}
+\newcommand{\cuatrimestre}{Segundo Cuatrimestre 2026}
+
+\newcommand{\figref}[1]{Fig. \ref{#1}}
+\newcommand{\tabref}[1]{Cua. \ref{#1}}
+\newcommand{\secref}[1]{Sec. \ref{#1}}
+\newcommand{\scrref}[1]{Lst. \ref{#1}}
+\newcommand{\ecuref}[1]{(\ref{#1})}
+
+\pagestyle{fancy}
+\fancyhead{}
+\fancyfoot{}
+\lhead{
+    \nombreMateria \, (\codigoMateria)\\
+    \cuatrimestre
+}
+\rhead{
+    \includegraphics[width=1cm]{logo_fiuba.jpg}
+}
+\cfoot{\thepage}
+\begin{document}
+
+% CARÁTULA
+
+\pagestyle{empty}
+
+\begin{titlepage}
+
+\begin{center}
+
+\includegraphics[width=0.35\textwidth]{logo_fiuba.jpg}
+
+\vspace{1.2cm}
+
+{\Large \textbf{\universidad}}\\
+{\large \facultad}\\
+{\large Departamento de Electrónica}
+
+\vspace{0.5cm}
+
+{\Large \textbf{\nombreMateria} [\codigoMateria]}
+
+\vspace{1.5cm}
+
+{\huge \textbf{Trabajo Práctico 3}}
+
+\vspace{0.4cm}
+
+{\LARGE \textbf{Control Digital Avanzado}}
+
+\vspace{1cm}
+
+\vfill
+
+\begin{tabular}{ p{6cm} p{3cm} p{3cm} }
+\toprule
+\textbf{Autores} & \textbf{Padrón} & \textbf{Correo} \\
+\midrule 
+Romero, Brandon & 105004 & boromero@fi.uba.ar \\
+
+Rozenberg, Francisco Samy & 109836 & frozenberg@fi.uba.ar \\
+\bottomrule
+\end{tabular}
+
+\vfill
+
+{\large \cuatrimestre}
+
+\end{center}
+
+\end{titlepage}
+
+% ÍNDICE
+
+\newpage
+\tableofcontents
+\newpage
+
+\pagestyle{fancy}
+
+% CUERPO
+
+\section*{Introducción}
+En este informe se aborda el diseño, análisis, simulación e implementación experimental de estrategias de control digital en espacio de estados sobre una planta del tipo Barra y Bola (\textit{Ball and Beam}). El sistema opera en tiempo real sobre una plataforma Arduino con una frecuencia de muestreo fija de $50\text{ Hz}$, empleando comunicación serie con MATLAB y \textit{Simulink} para la adquisición de datos experimentales.
+
+Partiendo del modelo matemático continuo de cuatro polos validado en informes anteriores, se formula una representación linealizada en variables de estado en torno al punto de equilibrio, adoptando como salidas medibles tanto la posición del carrito como el ángulo de inclinación de la barra. A partir de su discretización exacta mediante retenedor de orden cero (\textit{ZOH}), se desarrolla un observador de estados de Luenberger para reconstruir las variables internas no medidas y filtrar el ruido de los sensores, sobre el cual se implementan luego tres topologías de control por realimentación de estados: estabilización en torno al origen, seguimiento de referencias por precompensación y control con acción integral aumentado para rechazo de perturbaciones.
+
+\section{Modelado de la planta}
+% Se considerará el sistema sensado y controlado a 50Hz.
+% Se define la entrada del sistema como la señal de comando u, y las salidas como el ángulo de la barra θ y la posición del carro p, las cuales también pueden considerarse variables de estado del sistema. Utilice exactamente las mismas convenciones que para el trabajo anterior, en cuanto a la definición de las ternas, la dirección positiva de cada uno y la definición del cero.
+% Definir una representación en variables de estado, linealizada en torno al punto de equilibrio donde el carro esta en posición cero y la barra en ángulo cero, que se denominará el punto de equilibrio. Se puede asumir que las variables de estado serán las mencionadas, junto con sus derivadas. Si bien se puede obtener cualquier otra representación en variables de estado, se sugiere utilizar esas cuatro variables para facilitar la etapa de diseño.
+
+\subsection{Sentido de referencia y variables del sistema}
+
+Como se detalla en informes anteriores, el sistema físico se compone de un servomotor MG996R que acciona una barra rígida sobre la cual se desplaza un carrito de paredes planas que reemplaza la bola del sistema \textit{BaB}. Las variables del sistema se definen bajo un criterio unificado de signos y unidades físicas en torno al punto de equilibrio.
+
+La entrada de control $u$ representa la variación angular comandada al servomotor (en grados) respecto de su posición de equilibrio (barra horizontal), fijada en $u_0 = 90^\circ$ inicialmente y ajustada a 93° en los ensayos a lazo cerrado con el fin de compensar asimetrías mecánicas detectadas en los distintos ensayos. Debido a las restricciones físicas del mecanismo, la señal enviada al actuador mediante \texttt{servo.write()} se acota al intervalo [50°; 160°]. Asimismo, se adopta el mismo sentido positivo para el comando $u$ y la inclinación de la barra $\theta$, de modo que un incremento en $u$ produce un incremento en $\theta$.
+
+El ángulo de la barra $\theta$ se define como su inclinación respecto de la horizontal, medida en grados mediante una unidad de medición inercial MPU6050. Para obtener una señal libre de deriva y con bajo ruido, se emplea un filtro complementario ($R = 0{,}95$) que fusiona la integración de la velocidad angular del giroscopio en el eje $X$ con la proyección gravitatoria obtenida del acelerómetro en los ejes $Y$ y $Z$, estableciéndose $\theta_e = 0^\circ$ en el equilibrio. Por su parte, la posición del carrito $p$ se mide en centímetros a lo largo de la viga mediante un sensor ultrasónico HC-SR04 ubicado en uno de sus extremos. Tomando como origen $p = 0\text{ cm}$ el centro geométrico de la barra (situado a una distancia de $16{,}25\text{ cm}$ respecto del sensor al descontar la mitad de los $5{,}5\text{ cm}$ de longitud del carro), se define como sentido positivo el acercamiento del carrito hacia el ultrasonido y como sentido negativo su alejamiento hacia el extremo opuesto.
+
+\subsection{Representación continua en espacio de estados}
+
+En informes anteriores se determinan experimentalmente las aproximaciones lineales para las funciones de transferencia de los dos subsistemas acoplados que conforman la planta: el conjunto servo-barra, que vincula la señal de comando con el ángulo de la barra, y el conjunto barra-carro, que relaciona dicha inclinación con el desplazamiento lineal del carro, en base a las ecuaciones físicas de ambos sistemas:
+
+$$G_{sb}(s) = \frac{\Theta(s)}{U(s)} = \frac{56{,}28}{s^2 + 16{,}61s + 158{,}9}~~ ; ~~ G_{bc}(s) = \frac{P(s)}{\Theta(s)} = \frac{13{,}3}{s(s + 3{,}5450)}$$
+
+Con el propósito de facilitar el diseño tanto del observador como de los controladores por realimentación de estados (y por criterio de la cátedra), se seleccionan como componentes del vector de estados las variables físicas medibles y sus derivadas temporales:
+
+$$\mathbf{X}(t) = \begin{bmatrix} x_1(t) \\ x_2(t) \\ x_3(t) \\ x_4(t) \end{bmatrix} = \begin{bmatrix} p(t) \\ \dot{p}(t) \\ \theta(t) \\ \dot{\theta}(t) \end{bmatrix}$$
+
+Despejando las ecuaciones diferenciales ordinarias asociadas a cada bloque en torno al punto de equilibrio $\mathbf{x}_e = \begin{bmatrix} 0 & 0 & 0 & 0 \end{bmatrix}^T$ y $u_e = 0$, se obtiene el sistema acoplado:
+
+$$\ddot{p}(t) + 3{,}5450\,\dot{p}(t) = 13{,}3\,\theta(t)$$
+
+$$\ddot{\theta}(t) + 16{,}61\,\dot{\theta}(t) + 158{,}9\,\theta(t) = 56{,}28\,u(t)$$
+
+Al expresar ambas ecuaciones en forma matricial mediante la interconexión en serie de los subsistemas, el modelo continuo lineal e invariante en el tiempo queda definido por $\dot{\mathbf{x}}(t) = A\mathbf{x}(t) + Bu(t)$ e $\mathbf{y}(t) = C\mathbf{x}(t) + Du(t)$. Considerando que en esta primera etapa se dispone de mediciones simultáneas de posición y ángulo ($\mathbf{y} = [ p ~~~ \theta ]^T$), las matrices continuas del sistema resultan:
+
+$$A = \begin{bmatrix} 
+        0 &
+        1 &
+        0 &
+        0 \\
+        
+        0 &
+        -3{,}5450 &
+        13{,}3 &
+        0 \\
+        
+        0 &
+        0 &
+        0 &
+        1 \\
+        
+        0 &
+        0 &
+        -158{,}9 &
+        -16{,}61 
+    \end{bmatrix}
+    ~~;~~
+B = \begin{bmatrix} 
+        0 \\
+        0 \\
+        0 \\
+        56{,}28 
+    \end{bmatrix}$$
+
+$$C =   \begin{bmatrix} 
+            1 & 
+            0 &
+            0 &
+            0 \\
+            
+            0 &
+            0 &
+            1 &
+            0
+        \end{bmatrix}
+        ~~;~~ 
+D =     \begin{bmatrix} 
+            0 \\ 
+            0 
+        \end{bmatrix}$$
+
+Los autovalores de la matriz $A$ corresponden a los cuatro polos a lazo abierto de la planta: un integrador puro en $s_1 = 0$ asociado a la traslación libre del carrito sobre la viga, un polo real en $s_2 = -3{,}5450$ vinculado al rozamiento viscoso del desplazamiento y un par complejo conjugado amortiguado en $s_{3,4} = -8{,}305 \pm j\,9{,}483$ correspondiente a la dinámica mecánica del servomotor y la barra.
+
+
+\subsection{Discretización del modelo}
+
+Dado que tanto el algoritmo de estimación como las leyes de control se ejecutan digitalmente sobre el microcontrolador con un período de muestreo fijo $T_s = 0{,}02\text{ s}$ ($50\text{ Hz}$), se obtiene la representación discreta equivalente:
+
+$$
+\mathbf{x}_{k+1} = A_d\mathbf{x}_k + B_d u_k
+$$
+
+$$
+\mathbf{y}_k = C_d\mathbf{x}_k + D_d u_k
+$$
+
+La discretización se realiza mediante el método de Euler hacia adelante (Forward Euler), que aproxima la dinámica continua a partir de la derivada del estado evaluada en el instante actual. Partiendo del modelo continuo:
+
+$$
+\dot{\mathbf{x}}(t) = A\mathbf{x}(t) + Bu(t)
+$$
+
+y utilizando la aproximación de la derivada:
+
+$$
+\dot{\mathbf{x}}(t) \approx 
+\frac{\mathbf{x}_{k+1}-\mathbf{x}_k}{T_s}
+$$
+
+se obtiene:
+
+$$
+\frac{\mathbf{x}_{k+1}-\mathbf{x}_k}{T_s} = A\mathbf{x}_k + Bu_k
+$$
+
+Despejando el estado siguiente, las matrices discretas resultan:
+
+$$
+A_d = I + T_s A, \qquad
+B_d = T_s B
+$$
+
+Las matrices de salida se mantienen inalteradas:
+
+$$
+C_d = C, \qquad D_d = D
+$$
+
+Evaluando dichas expresiones para $T_s = 0{,}02\text{ s}$, se obtienen las siguientes matrices discretas:
+
+$$
+A_d =
+\begin{bmatrix}
+1{,}0000 & 0{,}0200 & 0 & 0 \\
+0 & 0{,}9291 & 0{,}2660 & 0 \\
+0 & 0 & 1{,}0000 & 0{,}0200 \\
+0 & 0 & -3{,}1780 & 0{,}6678
+\end{bmatrix}
+$$
+
+$$
+B_d =
+\begin{bmatrix}
+0 \\
+0 \\
+0 \\
+1{,}1256
+\end{bmatrix}
+$$
+
+La matriz de salida resulta:
+
+$$
+C_d =
+\begin{bmatrix}
+1 & 0 & 0 & 0 \\
+0 & 0 & 1 & 0
+\end{bmatrix}
+$$
+
+y, al no existir transmisión directa de la entrada a la salida:
+
+$$
+D_d =\begin{bmatrix}
+0 \\
+0
+\end{bmatrix}
+$$
+
+
+\section{Observador}
+
+\subsection{Implementación}
+
+Con el objetivo de reconstruir las cuatro variables de estado del sistema, se implementa un observador completo de Luenberger. Como se definió en la sección anterior, el vector de estados está compuesto por la posición y velocidad del carrito, junto con el ángulo y la velocidad angular de la barra:
+
+\[
+\mathbf{x}(k)= \begin{bmatrix} p(k)\\
+\dot{p}(k)\\\theta(k)\\\dot{\theta}(k)
+\end{bmatrix}
+\]
+
+Se consideran como variables medidas la posición del carrito y el ángulo de la barra, por lo que el vector de salidas queda definido como:
+
+\[
+\mathbf{y}(k)=\begin{bmatrix} p(k)\\ \theta(k) \end{bmatrix} =C_d\mathbf{x}(k)
+\]
+
+
+\subsubsection{Análisis de observabilidad}
+
+Antes de diseñar el observador, se analiza la observabilidad del sistema para determinar si es posible reconstruir completamente el vector de estados a partir de las mediciones disponibles.
+
+Para ello, se construye la matriz de observabilidad:
+
+\[
+\mathcal{O}=
+\begin{bmatrix}C\\CA\\CA^2\\CA^3
+\end{bmatrix}
+\]
+
+Un sistema de orden cuatro es completamente observable si el rango de esta matriz es igual a cuatro:
+
+\[
+\operatorname{rango}(\mathcal{O})=4
+\]
+
+En primer lugar, considerando ambas mediciones disponibles, es decir, la posición del carrito y el ángulo de la barra, se obtiene:
+
+\[
+\boxed{\operatorname{rango}(\mathcal{O})=4}
+\]
+
+Por lo tanto, el sistema es completamente observable y es posible reconstruir las cuatro variables de estado a partir de las salidas medidas.
+
+A continuación, se analiza si se mantiene esta propiedad cuando se dispone de una única medición.
+
+\paragraph{Medición únicamente de la posición del carrito}
+
+En este caso, la matriz de salida se reduce a:
+
+\[
+C_p=\begin{bmatrix}1&0&0&0\end{bmatrix}
+\]
+
+Calculando nuevamente la matriz de observabilidad:
+
+\[
+\mathcal{O}_p= \begin{bmatrix}C_p\\C_pA\\C_pA^2\\C_pA^3
+\end{bmatrix}
+\]
+
+Se obtiene:
+
+\[
+\boxed{\operatorname{rango}(\mathcal{O}_p)=4}
+\]
+
+Por lo tanto, el sistema continúa siendo completamente observable midiendo únicamente la posición del carrito. Esto se debe a que la dinámica del desplazamiento depende del ángulo de la barra. En consecuencia, a partir de la evolución temporal de la posición es posible obtener información sobre el ángulo y reconstruir también las velocidades mediante el modelo dinámico.
+
+\paragraph{Medición únicamente del ángulo de la barra}
+
+Si solamente se dispone de la medición del ángulo, la matriz de salida pasa a ser:
+
+\[
+C_\theta=\begin{bmatrix}0&0&1&0\end{bmatrix}
+\]
+
+En este caso, se obtiene:
+
+\[
+\boxed{\operatorname{rango}(\mathcal{O}_\theta)=2}
+\]
+
+Como el rango es menor que el orden del sistema, este no resulta completamente observable.
+
+Esto se explica por la estructura del modelo: la dinámica del servomotor y la barra es independiente de la posición del carrito. Por lo tanto, midiendo únicamente el ángulo no es posible obtener información sobre la posición ni la velocidad del carrito.
+
+
+\subsubsection{Diseño del observador de Luenberger}
+
+A partir del modelo discreto, se implementa un observador de Luenberger cuya ecuación de actualización es:
+
+\[
+\boxed{ \hat{\mathbf{x}}(k+1)= A_d\hat{\mathbf{x}}(k)+B_du(k)
++L\left[\mathbf{y}(k)-C_d\hat{\mathbf{x}}(k)\right] }
+\]
+
+Donde $\hat{\mathbf{x}}(k)$ representa el vector de estados estimados y $L$ es la matriz de ganancias del observador.
+
+El término:
+
+\[
+\mathbf{y}(k)-C_d\hat{\mathbf{x}}(k)
+\]
+
+representa el error entre las mediciones reales y las salidas estimadas. La matriz $L$ determina cómo se corrige la estimación en función de dicho error.
+
+Para determinar sus ganancias, se utiliza el método de asignación de polos, seleccionando una dinámica del observador más rápida que la del sistema original. Para ello, se consideran como referencia los polos continuos de la planta:
+
+\[
+\lambda(A)= \left\{
+0,\;-3.5450,\;-8.3050\pm j9.4830
+\right\}
+\]
+
+Para el diseño se reemplaza el polo integrador en cero por un polo de diseño en $-1$, y se multiplican por dos los polos resultantes. De esta manera, se definen los polos deseados del observador en tiempo continuo:
+
+\[
+\lambda_o= \left\{
+-2,\;-7.19,\;-16{,}61\pm j18.966
+\right\}
+\]
+
+Esta elección busca que el error de estimación converja más rápidamente que la dinámica dominante de la planta.
+
+Como el observador se implementa digitalmente, los polos se transforman al plano discreto mediante:
+
+\[
+z_i=e^{\lambda_{o,i}T_s}
+\]
+
+con $T_s=0{,}02\,\text{s}$. Aplicando esta transformación, se obtienen los polos deseados:
+
+\[
+z_o= \left\{
+ 0.9608,\;0.8678 ,\;
+0.6664\pm 0.2656i
+\right\}
+\]
+
+Finalmente, se calcula la matriz de ganancias mediante la asignación de polos sobre el sistema dual, utilizando la función \texttt{place} de MATLAB:
+
+\[
+L=\operatorname{place}(A_d^T,C_d^T,z_o)^T
+\]
+
+La matriz de ganancias obtenida es:
+
+\[
+\boxed{
+L=
+\begin{bmatrix}
+0{,}666352810096982 & -0{,}095143241799271\\
+-0{,}071049716985826 & 0{,}338381652436354\\
+0{,}399441263063421 & 0{,}378405200994324\\
+-1{,}958522680588874 & -0{,}974601939353084
+\end{bmatrix}
+}
+\]
+
+Para verificar el diseño, se calculan los autovalores de la matriz de dinámica del error:
+
+\[
+A_o=A_d-LC_d
+\]
+
+Los polos obtenidos son:
+
+\[
+\lambda(A_o)= \left\{
+0{,}9404,\;0{,}7975,\;
+0{,}5188\pm j0{,}3373
+\right\}
+\]
+
+Todos los polos se encuentran dentro del círculo unitario, por lo que el observador resulta estable en tiempo discreto.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_u_t.eps}
+    \caption{Comandos de entrada u(t) aplicados durante el ensayo del observador}
+    \label{fig:obs_entrada}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_posicion_comp.eps}
+    \caption{Comparación entre posición medida y estimada por el observador}
+    \label{fig:obs_posicion}
+\end{figure}
+
+\subsection{Funcionamiento}
+% Para probar y demostrar el correcto funcionamiento, genere una secuencia de comandos tipo escalón para u, por ejemplo, una referencia de 10° durante unos instantes, luego otra referencia de -15° durante otro instante, y ası́ sucesivamente, para mover el sistema de diferentes maneras (cuidando que el carro no llegue a los extremos). Grafique, comparando, las mediciones reales de las variables de estado que pueda medir, contra la estimación de los estados correspondiente mediante simulación. Indique por qué diseñó el observador de la manera en la que lo haya hecho, y qué consideraciones tuvo al respecto.
+
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_angulo_comp.eps}
+    \caption{Comparación entre ángulo medido y estimado por el observador}
+    \label{fig:obs_angulo}
+\end{figure}
+
+Con el fin de validar experimentalmente el desempeño del estimador, se realiza un ensayo a lazo abierto aplicando una secuencia de comandos tipo escalón sobre la entrada de control $u(k)$, mientras el microcontrolador ejecuta en tiempo real la ecuación de actualización del observador a una frecuencia de muestreo de $50\,\text{Hz}$ ($T_s = 0{,}02\,\text{s}$). La secuencia de excitación parte desde la condición de equilibrio horizontal ($u = 0^\circ$) y aplica sucesivos pulsos rectangulares alternados en ambos sentidos —un escalón de $-7^\circ$ durante $0{,}5\,\text{s}$ en $t = 4{,}0\,\text{s}$, seguido por escalones de $+10^\circ$, $-7^\circ$ y $+7^\circ$ de $1{,}0\,\text{s}$ de duración en $t = 6{,}5\,\text{s}$, $t = 9{,}5\,\text{s}$ y $t = 12{,}5\,\text{s}$, respectivamente—, seleccionados para excitar todas las dinámicas de la planta sin que el carrito alcance los extremos físicos de la barra.
+
+En \figref{fig:obs_posicion} se contrasta la posición lineal del carrito medida directamente por el sensor ultrasónico ($p$), la posición estimada en línea por el observador en el microcontrolador ($\hat{p}$) y la respuesta obtenida mediante simulación del modelo discreto ante la misma secuencia de entrada. Se observa que la estimación $\hat{p}$ sigue fielmente la trayectoria experimental, atenuando el ruido de cuantización y los pequeños saltos característicos del sensor HC-SR04. Por otro lado, si bien las variaciones dinámicas ante cada escalón coinciden entre el ensayo real y la simulación teórica, se aprecia una deriva progresiva entre ambas curvas atribuible al polo integrador en el origen de la planta a lazo abierto, el cual acumula pequeñas diferencias debidas a la fricción seca de rodadura y a leves desviaciones respecto del ángulo de equilibrio mecánico de la barra.
+
+De manera análoga, en \figref{fig:obs_angulo} se presenta la evolución temporal del ángulo de inclinación de la barra medido mediante la IMU con filtro complementario ($\theta$), junto con la estimación generada por el observador ($\hat{\theta}$) y la respuesta simulada. Ambas curvas experimentales presentan una concordancia estrecha tanto en los tiempos de subida como en los sobrepicos y valores de régimen estacionario frente a cada escalón de comando, confirmando la validez del modelo lineal del subsistema servo-barra y la rápida convergencia del error de estimación.
+
+Finalmente, dado que las derivadas temporales no forman parte del vector de salidas medibles utilizado por el observador ($C_d$), la capacidad de reconstrucción de los estados internos se verifica evaluando las estimaciones $\hat{\dot{p}}$ y $\hat{\dot{\theta}}$. En particular, en \figref{fig:obs_velocidad_angular} se compara la velocidad angular estimada por el observador ($\hat{\dot{\theta}}$) frente a la medición directa del giróscopo de la IMU corregida por sesgo ($\omega$) y la simulación teórica, verificándose que el estimador reconstruye con precisión los transitorios de velocidad sin requerir dicha señal en su lazo de corrección. Complementariamente, en \figref{fig:obs_velocidad_lineal} se muestra la velocidad lineal del carrito estimada por el observador ($\hat{\dot{p}}$) contrastada con la trayectoria simulada, evidenciando una evolución suave y físicamente consistente con los desplazamientos registrados en la posición.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_omega_comp.eps}
+    \caption{Comparación entre velocidad angular medida por giroscopio y estimada por el observador}
+    \label{fig:obs_velocidad_angular}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_dp_comp.eps}
+    \caption{Comparación entre velocidad lineal calculada numéricamente y estimada por el observador}
+    \label{fig:obs_velocidad_lineal}
+\end{figure}
+
+\section{Diseño de controlador}
+
+\subsection{Realimentación de estados sin seguimiento de referencias}
+
+En esta primera etapa se diseñó un controlador por realimentación de estados con el objetivo de estabilizar el sistema alrededor de su punto de equilibrio, correspondiente a una posición nula del carrito y un ángulo nulo de la barra, por lo que se busca que el sistema regrese al equilibrio ante una perturbación externa.
+
+Considerando el modelo discreto obtenido anteriormente:
+
+\[
+\mathbf{x}(k+1)=A_d\mathbf{x}(k)+B_du(k)
+\]
+
+se propone una ley de control por realimentación de estados de la forma:
+
+\[
+\boxed{u(k)=-K\mathbf{x}(k)}
+\]
+
+donde \(K\) es la matriz de ganancias del controlador, definida como:
+
+\[
+K= \begin{bmatrix} k_1 & k_2 & k_3 & k_4
+\end{bmatrix}
+\]
+
+Al incorporar esta ley de control en el modelo de la planta, se obtiene el sistema a lazo cerrado:
+
+\[
+\mathbf{x}(k+1)= (A_d-B_dK)\mathbf{x}(k)
+\]
+
+Para garantizar la estabilidad del sistema, las ganancias deben seleccionarse de manera que todos los autovalores de la matriz \(A_d-B_dK\) se encuentren dentro del círculo unitario del plano complejo. 
+
+
+
+El vector de estados estimados considerado es:
+
+\[
+\hat{\mathbf{x}}(k)= \begin{bmatrix} \hat{p}(k)\\
+\widehat{\dot{p}}(k)\\ \hat{\theta}(k)\\ \widehat{\dot{\theta}}(k)
+\end{bmatrix}
+\]
+
+Cada ganancia determina cuánto influye la correspondiente variable de estado en la acción de control. En particular, \(k_1\) pondera la posición del carrito respecto del equilibrio, \(k_2\) su velocidad, \(k_3\) el ángulo de la barra y \(k_4\) su velocidad angular. La modificación de estos coeficientes permite ajustar la respuesta del sistema, variando la influencia de cada estado sobre el accionamiento del servomotor.
+
+Los valores de las ganancias se ajustaron experimentalmente a partir de los obtenidos mediante el diseño analítico. Una vez realizado el ajuste, se verificó que los autovalores de la matriz de lazo cerrado se encontraran dentro del círculo unitario, condición necesaria para garantizar la estabilidad del sistema discreto.
+
+Además, al tratarse de un controlador por realimentación de estados sin seguimiento de referencias, la acción de control es nula cuando todas las variables de estado son cero, es decir, cuando el sistema se encuentra en el punto de equilibrio:
+
+\[
+\mathbf{x}(k)=\mathbf{0}
+\quad\Longrightarrow\quad
+u(k)=-K\mathbf{x}(k)=0
+\]
+
+La matriz de ganancias finalmente utilizada en la implementación fue:
+
+\[
+K_{\mathrm{Arduino}}= \begin{bmatrix}
+-5.0181 & -0.9617 & 0.1065 & 0.0115
+\end{bmatrix}
+\]
+
+
+\subsubsection{Implementación en Arduino}
+
+Para implementar el controlador se utilizó un observador de Luenberger, dado que no se dispone de una medición directa de las cuatro variables de estado. De esta manera, la realimentación se realiza utilizando las estimaciones de posición, velocidad del carrito, ángulo y velocidad angular de la barra.
+
+La acción de control se calcula mediante el producto entre la matriz de ganancias y el vector de estados estimados:
+
+\[
+u_c(k)=K\hat{\mathbf{x}}(k)
+\]
+
+El comando enviado al servomotor se obtiene a partir de esta señal, considerando la posición de equilibrio \(90^\circ\):
+
+\[
+\alpha_{\mathrm{servo}}(k)=90^\circ-u_c(k)
+\]
+
+
+Por otro lado, las mediciones de posición y ángulo se agrupan en el vector de salida:
+
+\[
+\mathbf{y}(k)= \begin{bmatrix} p(k)\\ \theta(k)
+\end{bmatrix}
+\]
+
+A partir del vector de estados estimados, se calcula la salida estimada:
+
+\[
+\hat{\mathbf{y}}(k)=C_d\hat{\mathbf{x}}(k)
+\]
+
+Finalmente, el observador corrige la estimación utilizando la diferencia entre las salidas medidas y estimadas. Considerando la entrada efectiva aplicada a la planta, la ecuación implementada es:
+
+\[
+\boxed{\hat{\mathbf{x}}(k+1)= A_d\hat{\mathbf{x}}(k)-B_du_c(k)+ L\left[ \mathbf{y}(k)-C_d\hat{\mathbf{x}}(k) \right] }
+\]
+
+\begin{lstlisting}[label=lst:implementacion_control, language=c++, caption=Implementación del controlador y observador en Arduino]
+// ESTIMACION DE ANGULO (FILTRO COMPLEMENTARIO)
+alpha_k = alpha_k + (g.gyro.x - sesgo_x) * (T_MUESTREO * 1e-6);
+alpha_a = atan2(a.acceleration.y, a.acceleration.z);
+float R = 0.95;
+alpha =(alpha+(g.gyro.x-sesgo_x)*(T_MUESTREO*1e-6))*R+alpha_a*(1.0 - R);
+
+theta = alpha * 180.0 / PI;
+w = (float)(g.gyro.x - sesgo_x) * 180.0 / PI;
+
+// MEDICION DE POSICION (ULTRASONIDO)
+float p_aux = 0;
+unsigned int ping = sonar.ping();
+
+if (ping == 0) {
+    p_aux = MAX_DISTANCE;
+} else {
+    p_aux = (float)ping / 2.0 / tiempo_1cm;
+}
+
+float d = 19 - 5.5 / 2;
+p = d - p_aux;
+
+// VECTOR DE MEDICIONES
+Matrix<2, 1> Y = {p, theta};
+// ACCION DE CONTROL
+Matrix<1, 1> u_k = mat_K * X_hat;
+// SATURACION Y COMANDO AL SERVOMOTOR
+float angulo_servo = constrain(90.0 - u_k(0,0), 50.0, 160.0);
+servo.write(angulo_servo);
+
+// SALIDA ESTIMADA
+Matrix<2, 1> Y_hat = mat_C * X_hat;
+
+// ENVIO DE VARIABLES A MATLAB
+float p_hat = X_hat(0, 0);
+float dp_hat = X_hat(1, 0);
+float theta_hat = X_hat(2, 0);
+float dtheta_hat = X_hat(3, 0);
+matlab_send(p, p_hat, dp_hat, theta, theta_hat,w, dtheta_hat, u_k(0,0));
+
+// ACTUALIZACION DEL ESTADO ESTIMADO
+X_hat = mat_A * X_hat- mat_B * u_k+ mat_L * (Y - Y_hat);
+\end{lstlisting}
+
+De esta manera, el observador y el controlador operan conjuntamente a una frecuencia de muestreo de \(50\,\text{Hz}\). En cada iteración se adquieren las mediciones de los sensores, se calcula la acción de control a partir de los estados estimados, se actualiza la posición del servomotor y, finalmente, se corrige la estimación mediante el observador de Luenberger.
+
+\subsubsection{Respuesta temporal}
+
+% Para este sistema, grafique la respuesta temporal de todas las variables de estado del sistema ante una perturbación tipo impulso al carro (golpee el carro lo más instantáneamente posible hacia un lado y hacia el otro). Compare contra la respuesta simulada, para ello, inyecte una perturbación tipo impulso que logre un apartamiento máximo similar en el desplazamiento del carro.
+
+Para validar la capacidad del controlador por realimentación de estados de estabilizar el sistema en torno al punto de equilibrio, se somete la planta a una serie de impulsos aplicados directamente sobre el carrito obteniendo las respuestas en \figref{fig:posicion_real}. A la vez, se compara un promedio de las respuestas del observador con la simulación del modelo computacional del sistema a lazo cerrado como se ve en \figref{fig:posicion_impulso}, comprobando que si bien hay algunas variaciones en el sobrepico y tiempo de estableciiento, principalmente causados por fenómenos de rozamiento estático y de linealización.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_real_p_comp.eps}
+    \caption{Evolución temporal de la posición lineal medida ($p$), y su estimación por el observador ($\hat{p}$) a lazo cerrado}
+    \label{fig:posicion_real}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_impulso_posicion.eps}
+    \caption{Promedio de varios ensayos de medición de la posición ($p$), y su estimación por el observador ($\hat{p}$) a lazo cerrado}
+    \label{fig:posicion_impulso}
+\end{figure}
+
+A su vez, la reconstrucción de la velocidad lineal del carrito (\figref{fig:dp_real}) exhibe los picos transitorios instantáneos asociados a cada golpe externo seguidos de un retorno hacia el cero conforme el móvil se frena. A diferencia de la diferenciación numérica directa de la posición, que amplifica el ruido de alta frecuencia del sensor ultrasónico, la señal entregada por el observador de Luenberger mantiene una trayectoria más limpia y libre de ruido, aunque al no tener la capacidad de detectar el impulso inicial (debido a que la perturbación mecánica externa no ingresa a través de la entrada conocida $u(k)$ sino como un impulso no modelado directamente sobre el carrito), la misma resulta en un principio inconsistente con la dinámica observada en el ensayo y en la simulación (\figref{fig:dp_impulso}) que tiende a acomodarse con el tiempo, presentando inicialmente una inversión de signo y un retardo de fase respecto de tanto la velocidad teórica simulada como la reconstrucción numérica.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_real_dp_comp.eps}
+    \caption{Comparación entre la velocidad lineal derivada numéricamente y la velocidad estimada por el observador ($\hat{\dot{p}}$) a lo largo de toda la secuencia de ensayos}
+    \label{fig:dp_real}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_impulso_dp.eps}
+    \caption{promedio de la velocidad lineal estimada ($\hat{\dot{p}}$) y trayectoria simulada frente a la perturbación impulsiva}
+    \label{fig:dp_impulso}
+\end{figure}
+
+Un fenómeno análogo aunque mucho mas marcado se observa en las variables angulares de la barra. Durante el ensayo inicial, el controlador responde ante cada desplazamiento del carrito comandando una inclinación negativa de entre $-11^\circ$ y $-15^\circ$ seguida de una acción de frenado cercana a $+5^\circ$ según \figref{fig:angulo_real}, manteniendo una excelente concordancia entre las mediciones de la IMU y las estimaciones en tiempo real. No obstante, al comparar el promedio experimental frente a la simulación en \figref{fig:angulo_impulso}, la simulación inicia con un pico positivo abrupto tanto en $\theta$ (cercano a $+30^\circ$) producto de la inyección instantánea del impulso en las ecuaciones ideales, mientras que el observador real (al reconstruir los estados a partir de las salidas medidas y de la acción de control efectiva) sigue la trayectoria suavizada del actuador físico sin reproducir el transitorio impulsivo inicial. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_real_angulo_comp.eps}
+    \caption{Respuesta temporal del ángulo de inclinación de la barra medido ($\theta$) y estimado ($\hat{\theta}$) durante los cuatro eventos impulsivos del ensayo}
+    \label{fig:angulo_real}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_impulso_angulo.eps}
+    \caption{Comparación entre el promedio de los ensayos individuales del ángulo estimado ($\hat{\theta}$) y la simulación del modelo frente al impulso}
+    \label{fig:angulo_impulso}
+\end{figure}
+
+Lo mismo ocurre cuando se mira $\omega$, donde si bien tanto la medición como las observaciones por Luenberger coinciden en un pico máximo de $-50^\circ/\text{s}$ (\figref{fig:omega_real}) el modelo genera un impulso de amplitud superior a $650^\circ/\text{s}$ (\figref{fig:omega_impulso}). 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_real_omega_comp.eps}
+    \caption{Evolución de la velocidad angular de la barra medida por el giróscopo ($\omega$) y estimada por el observador ($\hat{\dot{\theta}}$) en el ensayo completo}
+    \label{fig:omega_real}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_impulso_omega.eps}
+    \caption{Ensayos individuales, promedio de la velocidad angular estimada ($\hat{\dot{\theta}}$) y respuesta simulada ante la perturbación impulsiva}
+    \label{fig:omega_impulso}
+\end{figure}
+
+
+
+\subsection{Realimentación de estados con seguimiento de referencias}
+
+Una vez implementado el controlador por realimentación de estados para estabilizar el sistema en torno al punto de equilibrio, se incorpora un término de precompensación con el objetivo de permitir el seguimiento de una referencia de posición del carrito.
+
+La ley de control se modifica incorporando un término adicional a la realimentación de estados:
+
+\[
+\boxed{u(k)=F r(k) + K\hat{\mathbf{x}}(k)}
+\]
+
+donde \(r(k)\) representa la referencia deseada y \(F\) es el precompensador, encargado de ajustar la ganancia estática entre la referencia y la salida del sistema.
+
+Considerando el modelo discreto de la planta:
+
+\[
+\mathbf{x}(k+1)=A_d\mathbf{x}(k)+B_du(k)
+\]
+
+y reemplazando la ley de control propuesta, se obtiene:
+
+\[
+\mathbf{x}(k+1)= A_d\mathbf{x}(k)+ B_d\left[K\hat{\mathbf{x}}(k)+Fr(k)\right]
+\]
+
+El término de realimentación de estados permite estabilizar el sistema, mientras que el término de precompensación introduce la referencia que se desea seguir.
+
+La salida del sistema está definida por:
+
+\[
+\mathbf{y}(k)=C_d\mathbf{x}(k)
+\]
+
+Para calcular el precompensador \(F\), se considera el comportamiento en régimen permanente. En estas condiciones, para una referencia constante se cumple:
+
+\[
+\mathbf{x}(k+1)=\mathbf{x}(k)=\mathbf{x}_{ss}
+\]
+
+Por lo tanto:
+
+\[
+\mathbf{x}_{ss} = (A_d+B_dK)\mathbf{x}_{ss}+B_dFr
+\]
+
+Reordenando:
+
+\[
+\left[I-(A_d+B_dK)\right]\mathbf{x}_{ss}
+=B_dFr
+\]
+
+De donde:
+
+\[
+\mathbf{x}_{ss} = \left[I-(A_d+B_dK)\right]^{-1}B_dFr
+\]
+
+La salida en régimen permanente resulta:
+
+\[
+\mathbf{y}_{ss} = C_d\left[I-(A_d+B_dK)\right]^{-1}B_dFr
+\]
+
+Para que la salida siga la referencia, se busca que:
+
+\[
+\mathbf{y}_{ss}=r
+\]
+
+En el caso de una referencia escalar aplicada a la posición del carrito, el precompensador se calcula como:
+
+\[
+\boxed{F=\left[C_p\left(I-A_d+B_dK\right)^{-1}B_d\right]^{-1}}
+\]
+
+donde \(C_p\) corresponde a la fila de la matriz de salida asociada a la posición del carrito:
+
+\[
+C_p=\begin{bmatrix}1&0&0&0\end{bmatrix}
+\]
+
+De esta manera, el precompensador permite que la posición del carrito alcance el valor de referencia en régimen permanente.
+
+\subsubsection{Implementación en Arduino}
+
+Para implementar el seguimiento de referencias se mantiene el observador de Luenberger utilizado en la etapa anterior y se incorpora el término de precompensación al cálculo de la acción de control.
+
+En el programa, la referencia se modifica periódicamente entre \(0\) y \(7\,\text{cm}\). Para ello, se utiliza un contador que permite alternar entre ambos valores cada 400 iteraciones. Considerando un período de muestreo de \(20\,\text{ms}\), cada referencia se mantiene durante aproximadamente \(8\,\text{s}\).
+
+La acción de control se calcula mediante:
+
+\[
+u_c(k)=F r(k)+K\hat{\mathbf{x}}(k)
+\]
+
+
+El siguiente fragmento presenta la implementación del controlador con seguimiento de referencias y el observador en Arduino:
+
+\begin{lstlisting}[label=lst:seguimiento_referencias, language=c++, caption=Implementación del seguimiento de referencias en Arduino]
+// VARIABLES ESTATICAS
+static float ref = 0;
+static int contador = 0;
+static float alpha_k = 0;
+static float alpha_a = 0;
+static float alpha = 0;
+
+// CAMBIO DE REFERENCIA
+if (contador == 400) {
+    contador = 0;
+    if (ref == 0) {
+        ref = 7;
+    }
+    else if (ref == 7) {
+        ref = 0;
+    }
+}
+contador++;
+
+// MEDICION DE ANGULO (IMU)
+sensors_event_t a, g, temp;
+mpu.getEvent(&a, &g, &temp);
+// FILTRO COMPLEMENTARIO
+alpha_k = alpha_k + (g.gyro.x - sesgo_x)* (T_MUESTREO * 1e-6);
+alpha_a = atan2(a.acceleration.y, a.acceleration.z);
+float R = 0.95;
+alpha=(alpha+(g.gyro.x-sesgo_x)*(T_MUESTREO*1e-6))*R+alpha_a*(1.0-R);
+
+// MEDICION DE POSICION (ULTRASONIDO)
+float p_aux = 0;
+unsigned int ping = sonar.ping();
+
+if (ping == 0) {
+    p_aux = MAX_DISTANCE;
+} else {
+    p_aux = (float)ping / 2.0 / tiempo_1cm;
+}
+float d = 19 - 5.5 / 2;
+p = d - p_aux;
+
+// CONVERSION DE UNIDADES
+theta = alpha * 180.0 / PI;
+w = (g.gyro.x - sesgo_x) * 180.0 / PI;
+// VECTOR DE MEDICIONES
+Matrix<2,1> Y = {p, theta};
+// ACCION DE CONTROL CON PREALIMENTACION
+Matrix<1,1> u_k = ref * F + (mat_K * X_hat)(0,0);
+
+// SATURACION Y COMANDO AL SERVOMOTOR
+float angulo_servo = constrain(93.0 - u_k(0,0), 50.0, 160.0);
+servo.write(angulo_servo);
+
+// SALIDA ESTIMADA
+Matrix<2,1> Y_hat = mat_C * X_hat;
+
+// ENVIO DE VARIABLES A MATLAB
+float p_hat = X_hat(0,0);
+float dp_hat = X_hat(1,0);
+float theta_hat = X_hat(2,0);
+float w_hat = X_hat(3,0);
+matlab_send(p, p_hat, dp_hat, theta,theta_hat, w, w_hat,u_k(0,0));
+
+// ACTUALIZACION DEL ESTADO ESTIMADO
+X_hat = mat_A * X_hat + mat_B * u_k + mat_L * (Y - Y_hat);
+\end{lstlisting}
+
+\subsubsection{Respuesta temporal}
+% Grafique la respuesta temporal de todas las variables de estado del sistema ante una secuencia de comandos tipo escalón para pref , con θref = 0.
+
+Para evaluar el desempeño del controlador por realimentación de estados con precompensación ($u(k) = Fr(k) + K\hat{\mathbf{x}}(k)$), se somete el sistema a una secuencia periódica de comandos tipo escalón sobre la referencia de posición, alternando entre $0\,\text{cm}$ y $7\,\text{cm}$ cada $8\,\text{s}$, manteniendo $\theta_{\mathrm{ref}} = 0^\circ$ como referencia de equilibrio.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_seg_p_comp.eps}
+    \caption{Evolución temporal de la posición lineal medida ($p$) y estimada por el observador ($\hat{p}$) frente a la secuencia periódica de referencias escalón}
+    \label{fig:posicion_seguimiento}
+\end{figure}
+
+En la respuesta de posición vista en \figref{fig:posicion_seguimiento} se verifica que el carrito sigue rápidamente cada cambio de referencia, alcanzando el régimen estacionario en menos de $2\,\text{s}$ en todos los transitorios. No obstante, se observa un sobrepico inicial pronunciado en cada conmutación, alcanzando valores pico cercanos a $10\,\text{cm}$–$11\,\text{cm}$ en los escalones ascendentes y descensos hasta $-3\,\text{cm}$ en los escalones descendentes, así como un error en régimen permanente distinto de cero. En particular, el sistema se estabiliza alrededor de $7{,}3\,\text{cm}$–$8\,\text{cm}$ (y $6{,}7\,\text{cm}$ en el último ciclo) cuando la referencia es $7\,\text{cm}$, mientras que al comandar $0\,\text{cm}$ se detiene entre $-1\,\text{cm}$ y $-1{,}8\,\text{cm}$. Esta desviación estacionaria se debe a que el precompensador $F$ es un término puramente estático a lazo abierto calculado a partir del modelo nominal, por lo que ante pequeñas diferencias entre el cero mecánico real de la viga y el ajuste nominal del servomotor ($93^\circ$) (sumadas a la fricción seca de rodadura del carrito) la acción proporcional sobre el error residual no logra compensar completamente las asimetrías físicas de la planta. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_seg_dp_comp.eps}
+    \caption{Comparación entre la velocidad lineal derivada numéricamente y la estimada por el observador ($\hat{\dot{p}}$) durante el seguimiento de escalones de referencia}
+    \label{fig:dp_seguimiento}
+\end{figure}
+
+Respecto de la velocidad lineal del carrito, el observador reconstruye una señal suave y libre del severo ruido presente en la diferenciación numérica de la lectura de ultrasonido, registrando picos transitorios cercanos a $\pm 20\,\text{cm/s}$ durante los desplazamientos entre comandos y retornando a valores próximos a cero una vez estabilizado el móvil
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_seg_angulo_comp.eps}
+    \caption{Respuesta temporal del ángulo de inclinación de la barra medido ($\theta$) y estimado ($\hat{\theta}$) durante la secuencia de cambios de referencia}
+    \label{fig:angulo_seguimiento}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_seg_omega_comp.eps}
+    \caption{Evolución de la velocidad angular de la barra medida por el giróscopo ($\omega$) y estimada por el observador ($\hat{\dot{\theta}}$) frente a los escalones de referencia}
+    \label{fig:omega_seguimiento}
+\end{figure}
+
+En cuanto a las variables angulares de la barra, ante cada flanco de subida en $p$ el término de precompensación genera un pico positivo inmediato en $\theta$ (de entre $+11^\circ$ y $+12^\circ$) y en $\omega$ (del orden de $+80^\circ/\text{s}$ a $+110^\circ/\text{s}$) para acelerar el carrito hacia la nueva posición, seguido de una inclinación negativa (cercana a $-7^\circ$ u $-8^\circ$) destinada a frenarlo; el comportamiento simétrico inverso ocurre en los escalones descendentes. Asimismo, se aprecia que en régimen permanente el ángulo $\theta$ no se anula exactamente en $0^\circ$, sino que permanece desplazado aproximadamente $\pm 1^\circ$ (negativo cuando el carrito está en $7\,\text{cm}$ y positivo cuando está en $-1{,}5\,\text{cm}$). Esto ocurre porque, al existir un error estacionario en la posición $p$, la realimentación de estados $K\hat{\mathbf{x}}(k)$ mantiene una señal de control residual no nula que equilibra exactamente la acción del compensador $Fr(k)$ frente a la inclinación real de la viga, evidenciando la necesidad de incorporar una acción integral para garantizar error estacionario nulo. 
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Realimentación de estados con seguimiento de referencias más acción integral}
+
+Para eliminar el error en régimen permanente ante referencias constantes, se incorpora una acción integral al controlador por realimentación de estados. Para ello, se define una nueva variable de estado que acumula el error entre la referencia de posición y la posición medida:
+
+\[
+e(k)=p_{\mathrm{ref}}(k)-p(k)
+\]
+
+\[
+q(k+1)=q(k)+T_s e(k)
+\]
+
+$q(k)$ representa la integral acumulada del error.
+
+Considerando que el vector de estados del sistema es
+
+\[
+x(k)=
+\begin{bmatrix}
+p(k) & \dot{p}(k) & \theta(k) & \dot{\theta}(k)
+\end{bmatrix}^{T},
+\]
+
+se define el vector de estados aumentado como
+
+\[
+x_a(k)=\begin{bmatrix}x(k)\\q(k)\end{bmatrix}.
+\]
+
+La salida correspondiente a la posición se expresa mediante
+
+\[
+p(k) = C_p x(k)  , \qquad C_p=\begin{bmatrix}1 & 0 & 0 & 0\end{bmatrix}.
+\]
+
+A partir del modelo discreto original,
+
+\[
+x(k+1)=A_d x(k)+B_d u(k),
+\]
+
+se obtiene el sistema aumentado:
+
+\[
+x_a(k+1)=A_a x_a(k)+B_a u(k)+\begin{bmatrix}0\\0\\0\\0\\T_s p_{\mathrm{ref}}(k)
+\end{bmatrix},
+\]
+
+donde las matrices aumentadas son
+
+\[
+A_a=\begin{bmatrix}A_d & 0\\-T_s C_p & 1
+\end{bmatrix},
+\qquad
+B_a=\begin{bmatrix}B_d\\0
+\end{bmatrix}.
+\]
+
+Se diseña entonces una realimentación de estados sobre el sistema aumentado, de la forma
+
+\[
+u(k)=K\hat{x}(k)+Hq(k),
+\]
+
+$K$ es el vector de ganancias asociado a los estados estimados y $H$ es la ganancia correspondiente a la acción integral. Las ganancias se calculan mediante asignación de polos, verificando previamente que el sistema aumentado sea controlable.
+
+Para este diseño se mantienen los estados estimados mediante el observador de Luenberger utilizado anteriormente. La variable integral se calcula directamente a partir del error entre la referencia y la posición medida, por lo que no es necesario modificar el observador.
+
+En la implementación digital, la actualización de la integral se realiza mediante
+
+\[
+q(k+1)=q(k)+T_s\left(p_{\mathrm{ref}}(k)-p(k)\right).
+\]
+
+\subsubsection{Implementación en Arduino}
+La señal de control se obtiene como
+
+\[
+u(k)=K\hat{x}(k)+Hq(k).
+\]
+
+Esta señal se convierte en una posición angular para el servomotor. La incorporación de la acción integral permite corregir errores de estado estacionario que podrían permanecer con la realimentación de estados anteriormente implementada.
+
+\begin{lstlisting}[label=lst:seguimiento_referencias_mas_accion_integral, language=c++, caption=Implementación del seguimiento de referencias mas accion integral en Arduino]
+unsigned long t_inicial = micros();
+
+  // VARIABLES ESTATICAS
+  static float alpha_k = 0;
+  static float alpha_a = 0;
+  static float alpha = 0;
+  // MEDICIONES
+  static float p = 0;
+  static float theta = 0;
+  static float w = 0;
+
+  // IMU
+  sensors_event_t a, g, temp;
+  mpu.getEvent(&a, &g, &temp);
+
+  // ESTIMACION DE ANGULO (FILTRO COMPLEMENTARIO)
+  alpha_k = alpha_k + (g.gyro.x - sesgo_x) * (T_MUESTREO * 1e-6);
+  alpha_a = atan2(a.acceleration.y, a.acceleration.z);
+  float R = 0.95;
+  alpha = (alpha + (g.gyro.x - sesgo_x) * (T_MUESTREO * 1e-6)) * R + alpha_a * (1.0 - R);
+  
+  theta = alpha * 180.0 / PI;
+  w = (float)(g.gyro.x - sesgo_x)*180 /PI;
+  
+  // ULTRASONIDO
+  float p_aux=0;
+  unsigned int ping = sonar.ping();
+  if (ping == 0) {p_aux = MAX_DISTANCE;
+  } else {
+    p_aux = (float)ping / 2.0 / tiempo_1cm;
+  }
+  float d = 19-5.5/2;
+  p = d - p_aux;
+
+  // VECTOR DE MEDICIONES
+  Matrix<2, 1> Y = {p,theta};
+  // ACCION DE CONTROL
+  Matrix<1,1> u_k =mat_K * X_hat;
+
+  // SATURACION
+  float angulo_servo = constrain(93.0 - u_k(0,0), 50.0, 160.0);
+  servo.write(angulo_servo);
+
+  // OBSERVADOR
+  // Salida estimada: Y_hat = C * X_hat
+  Matrix<2, 1> Y_hat = mat_C * X_hat;
+
+  //MATLAB
+  float p_hat = X_hat(0, 0);
+  float dp_hat = X_hat(1, 0);
+  float theta_hat = X_hat(2, 0);
+  float dtheta_hat = X_hat(3, 0);
+  matlab_send(p, p_hat, dp_hat, theta, theta_hat, w, dtheta_hat, u_k(0,0));
+
+  // Actualizacion del estado estimado
+  X_hat = mat_A * X_hat + mat_B * u_k + mat_L * (Y - Y_hat);
+  
+  // CONTROL DE PERIODO DE MUESTREO
+  unsigned long t_final = micros();
+  unsigned long t_ejecucion = t_final - t_inicial;
+  if (t_ejecucion < T_MUESTREO) {
+    delayMicroseconds(T_MUESTREO - t_ejecucion);
+  }
+\end{lstlisting}
+
+\subsubsection{Respuesta temporal}
+
+Para verificar el desempeño del controlador con acción integral y observador de estados frente a cambios en la consigna, se somete la planta a una secuencia periódica de escalones de referencia entre $0\text{ cm}$ y $5\text{ cm}$ durante $100\text{ s}$. En \figref{fig:posicion_integral} se observa la evolución de la posición medida por el sensor ultrasónico junto con su estimación $\hat{p}(t)$ frente a la referencia aplicada.
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_int_p_ref_comp.eps}
+    \caption{Evolución temporal de la posición lineal medida ($p$) y estimada por el observador ($\hat{p}$) frente a la secuencia periódica de referencias escalón}
+    \label{fig:posicion_integral}
+\end{figure}
+
+Durante el primer escalón ($t = 8\text{ s}$), el carro presenta un sobrepico inicial pronunciado cercano a los $11{,}8\text{ cm}$ (principalmente debido al período transitorio del sistema). A partir del segundo ciclo ($t = 24\text{ s}$), el sistema estabiliza su respuesta y logra anular el error en estado estacionario tanto en los niveles altos como en los retornos al origen, superando la limitación del esquema de seguimiento de referencia puro frente a la fricción seca y los desbalances mecánicos de la viga. Asimismo, la estimación $\hat{p}(t)$ acompaña fielmente la trayectoria medida sin introducir retardo de fase apreciable y filtrando los saltos discretos propios del sensor. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_int_subidas_comp.eps}
+    \caption{serie de ensayos de escalones de posición junto con su promedio}
+    \label{fig:subidas_integral}
+\end{figure}
+
+En \figref{fig:subidas_integral} y \figref{fig:promedios_integral} se analizan una serie de escalones ascendentes en régimen ($t_0 = 24\text{ s}, 40\text{ s}, 56\text{ s}, 72\text{ s}$ y $88\text{ s}$) y su comparación con el promedio de los escalones descendentes invertidos. La respuesta promedio alcanza la referencia de $5\text{ cm}$ en un tiempo de establecimiento de aproximadamente $2\text{ s}$ con un sobrepico prácticamente nulo. Al contrastar las variaciones promedio ascendentes y descendentes invertidas en \figref{fig:promedios_integral}, se comprueba que ambas exhiben un comportamiento relativamente simétrico en tiempo de subida y amortiguamiento, confirmando que la acción integral compensa de manera equilibrada las asimetrías gravitatorias y de rozamiento en ambos sentidos de movimiento. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_int_promedios_comp.eps}
+    \caption{Comparación entre el promedio de escalones ascendentes y descendentes}
+    \label{fig:promedios_integral}
+\end{figure}
+
+Respecto de las restantes variables de estado, la \figref{fig:dp_integral} muestra que la velocidad lineal estimada $\hat{\dot{p}}(t)$ elimina los picos de hasta $\pm 45\text{ cm/s}$ ruidosos generados por la derivación numérica directa de la señal de ultrasonido, describiendo transitorios suaves de entre $-10\text{ cm/s}$ y $20\text{ cm/s}$ durante los cambios de referencia. Por su parte, en \figref{fig:angulo_integral} se verifica que el ángulo medido por el sensor MPU6050 y su estimación $\hat{\theta}$ permanecen superpuestos durante todo el ensayo, registrando excursiones máximas de entre $-4{,}3^\circ$ y $+5{,}3^\circ$ durante los transitorios de aceleración y frenado, seguidas de leves pendientes de ajuste conforme el integrador corrige el error de posición. Finalmente, \figref{fig:omega_integral} evidencia que la velocidad angular estimada $\hat{\dot{\theta}}(t)$ acompaña los picos medidos por el giroscopio (acotados dentro de $\pm 28^\circ/\text{s}$), atenuando las fluctuaciones bruscas por efecto del filtrado dinámico del observador.   
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_int_dp_comp.eps}
+    \caption{Comparación entre la velocidad lineal derivada numéricamente y la estimada por el observador ($\hat{\dot{p}}$) durante el seguimiento de escalones con control integral}
+    \label{fig:dp_integral}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_int_angulo_comp.eps}
+    \caption{Comparación entre el ángulo medido mediante el giroscopio ($\theta$) y estimado por el observador ($\hat{{\theta}}$) durante el seguimiento de escalones con control integral}
+    \label{fig:angulo_integral}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{vector_int_omega_comp.eps}
+    \caption{Comparación entre la velocidad angular medida mediante el giroscopio ($\omega$) y la estimada por el observador ($\hat{\dot{\theta}}$) durante el seguimiento de escalones con control integral}
+    \label{fig:omega_integral}
+\end{figure}
+
+% \section*{Conclusión}
+% A lo largo del presente informe se logra diseñar, simular e implementar sobre plataforma embebida un sistema de control avanzado en el espacio de estados para la planta Ball and Beam, validando experimentalmente cada etapa sobre el prototipo físico. El desarrollo de un observador discreto de Luenberger permite reconstruir en tiempo real el vector de estados completo a partir de las mediciones parciales de posición y ángulo, filtrando eficazmente el ruido de cuantización del sensor ultrasónico HC-SR04 y evitando los propios de la derivación numérica de un sensor ruidoso sin introducir retardos significativos en el lazo de control.
+
+% En cuanto al desempeño del controlador, las pruebas experimentales evidencian las limitaciones de la realimentación de estados con precompensación pura de referencia frente a no linealidades de la planta real, tales como la fricción seca en la guía y los desbalances mecánicos de la viga, que introducen errores en régimen permanente. La incorporación de una acción integral mediante el aumento del vector de estados resuelve satisfactoriamente esta problemática, garantizando error nulo en estado estacionario frente a cambios de referencia tipo escalón y brindando una respuesta dinámica simétrica, estable y con un tiempo de establecimiento acotado en torno a $2\text{ s}$.
+
+\end{document}
